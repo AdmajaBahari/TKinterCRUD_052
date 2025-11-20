@@ -13,57 +13,56 @@ def init_db():
         CREATE TABLE IF NOT EXISTS nilai_siswa (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             nama_siswa TEXT NOT NULL,
-            biologi TEXT NOT NULL,
-            fisika INTEGER NOT NULL,
-            inggris TEXT NOT NULL,
+            biologi REAL NOT NULL,
+            fisika REAL NOT NULL,
+            inggris REAL NOT NULL,
             prediksi_fakultas TEXT NOT NULL
         )
     ''')
     conn.commit()
     conn.close()
 
-    def insert_data(nama, bio, fis, ing, prediksi):
-        conn = sqlite3.connect(DB_FILE)
-        cur = conn.cursor()
-        cur.execute('''
-            INSERT INTO nilai_siswa (nama_siswa, biologi, fisika, inggris, prediksi_fakultas)
-            VALUES (?, ?, ?, ?, ?)
-        ''', (nama, bio, fis, ing, prediksi))
-        conn.commit()
-        conn.close()
-
-    def fetch_all():
-        conn = sqlite3.connect(DB_FILE)
-        cur = conn.cursor()
-        cur.execute('SELECT id, nama_siswa, biologi, fisika, inggris, prediksi_fakultas FROM nilai_siswa ORDER BY id DESC')
-        rows = cur.fetchall()
-        conn.close()
-        return rows
-    
-    def predict_fakultas(biologi, fisika, inggris):
-        score = 0
-        if biologi > fisika and biologi > inggris:
+def predict_fakultas(biologi, fisika, inggris):
+    if biologi > fisika and biologi > inggris:
+        return 'Kedokteran'
+    elif fisika > biologi and fisika > inggris:
+        return 'Teknik'
+    elif inggris > biologi and inggris > fisika:
+        return 'Bahasa'
+    else:
+        # tie -> priority
+        max_score = max(biologi, fisika, inggris)
+        if biologi == max_score:
             return 'Kedokteran'
-        elif fisika > biologi and fisika > inggris:
+        elif fisika == max_score:
             return 'Teknik'
-        elif inggris > biologi and inggris > fisika:
-            return 'Bahasa' 
         else:
-            # tie -> priority
-            max_score = max(biologi, fisika, inggris)
-            if biologi == max_score:
-                return 'Kedokteran'
-            elif fisika == max_score:
-                return 'Teknik'
-            else:
-                return 'Bahasa'
+            return 'Bahasa'
+
+def insert_data(nama, bio, fis, ing, prediksi):
+    conn = sqlite3.connect(DB_FILE)
+    cur = conn.cursor()
+    cur.execute('''
+        INSERT INTO nilai_siswa (nama_siswa, biologi, fisika, inggris, prediksi_fakultas)
+        VALUES (?, ?, ?, ?, ?)
+    ''', (nama, bio, fis, ing, prediksi))
+    conn.commit()
+    conn.close()
+
+def fetch_all():
+    conn = sqlite3.connect(DB_FILE)
+    cur = conn.cursor()
+    cur.execute('SELECT * FROM nilai_siswa')
+    rows = cur.fetchall()
+    conn.close()
+    return rows
             
-    class NilaiApp:       
-        def _init_(self, root):
+class NilaiApp:       
+    def __init__(self, root):
             self.root = root
             root.title("Input Nilai Siswa - SQLite")
             root.geometry("900x520")
-            root.minimumsiz(800, 480)
+            root.minsize(800, 480)
 
             style = ttk.Style()
             try:
@@ -71,16 +70,16 @@ def init_db():
             except Exception:
                 pass
             style.configure('TLabel', font=('Segoe UI', 10))
-            style.configure('TButton', font=('Segoe UI', 10), padding=6) 
-            style.configure('TLabel', font=('Segoe UI', 12, 'bold'))
-            style.configure('Treeview.Heading', font=('Segoe UI', 10, 'bold'))  
+            style.configure('TButton', font=('Segoe UI', 10), padding=6)
+            style.configure('Header.TLabel', font=('Segoe UI', 12, 'bold'))
+            style.configure('Treeview.Heading', font=('Segoe UI', 10, 'bold'))
             style.configure('Treeview', font=('Segoe UI', 10))
 
             frm_left = ttk.LabelFrame(root, text='Form Input', padding=(12, 12))
             frm_left.grid(row=0, column=0,  sticky='nsw', padx=12, pady=12)
 
-            frm_ringht = ttk.LabelFrame(root, text='Data Tersimpan', padding=(8, 8))
-            frm_ringht.grid(row=0, column=1, sticky='nsew', padx=12, pady=12)
+            frm_right = ttk.LabelFrame(root, text='Data Tersimpan', padding=(8, 8))
+            frm_right.grid(row=0, column=1, sticky='nsew', padx=12, pady=12)
 
             root.grid_columnconfigure(1, weight=1)
             root.grid_rowconfigure(0, weight=1)
@@ -119,10 +118,22 @@ def init_db():
             # self.btn_refresh = ttk.Button(btn_frame, text='Refresh Table', command=self.load_table)
             # self.btn_refresh.grid(row=0, column=2, padx=(0,8))
 
-            # self.btn_export = ttk.Button(btn_frame, text='Export CSV', command=self.export_csv)
-            # self.btn_export.grid(row=0, column=3)
+            self.btn_export = ttk.Button(btn_frame, text='Export CSV', command=self.export_csv)
+            self.btn_export.grid(row=0, column=2, padx=(0,8))
 
-            1#self.tree.column('created', width=170, anchor='center')
+            self.tree = ttk.Treeview(frm_right, columns=('id', 'nama', 'bio', 'fis', 'ing', 'prediksi'), show='headings')
+            self.tree.heading('id', text='ID')
+            self.tree.heading('nama', text='Nama Siswa')
+            self.tree.heading('bio', text='Biologi')
+            self.tree.heading('fis', text='Fisika')
+            self.tree.heading('ing', text='Inggris')
+            self.tree.heading('prediksi', text='Prediksi Fakultas')
+            self.tree.column('id', width=50, anchor='center')
+            self.tree.column('nama', width=150)
+            self.tree.column('bio', width=80, anchor='center')
+            self.tree.column('fis', width=80, anchor='center')
+            self.tree.column('ing', width=80, anchor='center')
+            self.tree.column('prediksi', width=120, anchor='center')
 
             vsb = ttk.Scrollbar(frm_right, orient='vertical', command=self.tree.yview)
             hsb = ttk.Scrollbar(frm_right, orient='horizontal', command=self.tree.xview)
@@ -155,7 +166,7 @@ def init_db():
                 messagebox.showwarning('Validasi', 'Nilai harus berada di rentang 0 - 100.')
                 return False
         return True
-        
+
     def on_submit(self):
         nama = self.entry_nama.get()
         bio_s = self.entry_bio.get()
@@ -171,10 +182,16 @@ def init_db():
 
         prediksi = predict_fakultas(bio, fis, ing)
 
-        insert_nilai(nama, bio, fis, ing, prediksi)
+        insert_data(nama, bio, fis, ing, prediksi)
         messagebox.showinfo('Sukses', f'Data tersimpan. Prediksi: {prediksi}')
         self.clear_form()
         self.load_table()
+
+    def clear_form(self):
+        self.entry_nama.delete(0, tk.END)
+        self.entry_bio.delete(0, tk.END)
+        self.entry_fis.delete(0, tk.END)
+        self.entry_ing.delete(0, tk.END)
 
     def load_table(self):
         for i in self.tree.get_children():
@@ -188,11 +205,7 @@ def init_db():
         for r in rows:
             if r[5] in counts:
                 counts[r[5]] += 1
-        self.summary.config(text=f'Total entri: {total}    Kedokteran: {counts["Kedokteran"]}    Teknik: {counts["Teknik"]}    Bahasa: {counts["Bahasa"]}'[20/11, 15.04] Faiz: def clear_form(self):
-        self.entry_nama.delete(0, tk.END)
-        self.entry_bio.delete(0, tk.END)
-        self.entry_fis.delete(0, tk.END)
-        self.entry_ing.delete(0, tk.END)
+        self.summary.config(text=f'Total entri: {total}     Kedokteran: {counts["Kedokteran"]}    Teknik: {counts["Teknik"]}    Bahasa: {counts["Bahasa"]}')
 
     def export_csv(self):
         rows = fetch_all()
@@ -207,7 +220,7 @@ def init_db():
         messagebox.showinfo('Export CSV', f'Data berhasil diekspor ke {filename}')
 
 
-    if name == 'main':
+if __name__ == '__main__':
         init_db()
         root = tk.Tk()
         app = NilaiApp(root)
